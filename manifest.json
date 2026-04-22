@@ -1,0 +1,17 @@
+{
+  "name": "Control de Viajes Daniel",
+  "short_name": "CajaDelivery",
+  "description": "App para control de viajes, facturas y saldos de delivery.",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#eceff1",
+  "theme_color": "#1b5e20",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/2830/2830305.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

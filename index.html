@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control Delivery - Daniel</title>
+    <link rel="manifest" href="manifest.json">
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; padding: 15px; background: #eceff1; color: #333; margin: 0; }
+        .container { max-width: 500px; margin: auto; }
+        h2 { text-align: center; color: #2c3e50; margin-top: 10px; }
+        .card { background: white; padding: 15px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-bottom: 15px; }
+        label { font-weight: bold; display: block; margin-bottom: 5px; font-size: 0.85em; color: #555; }
+        input, select { width: 100%; padding: 12px; margin-bottom: 12px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; font-size: 16px; }
+        button { width: 100%; padding: 15px; border: none; border-radius: 8px; font-weight: bold; font-size: 16px; cursor: pointer; }
+        .btn-cargar { background: #1b5e20; color: white; margin-bottom: 5px; }
+        .btn-ws { background: #25D366; color: white; margin-top: 5px; }
+        .btn-reset { background: #b71c1c; color: white; margin-top: 20px; padding: 10px; font-size: 13px; opacity: 0.7; }
+        .total-container { text-align: center; padding: 10px 0; }
+        .total-monto { font-size: 2.2em; color: #d32f2f; display: block; font-weight: bold; }
+        table { width: 100%; border-collapse: collapse; background: white; border-radius: 8px; overflow: hidden; margin-top: 10px; }
+        th { background: #263238; color: white; padding: 10px; font-size: 0.75em; text-transform: uppercase; }
+        td { border-bottom: 1px solid #eee; padding: 10px; font-size: 0.85em; vertical-align: top; }
+        .monto-negativo { color: #d32f2f; font-weight: bold; }
+        .monto-positivo { color: #2e7d32; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Mi Control de Caja</h2>
+    
+    <div class="card total-container">
+        <label>PENDIENTE ACTUAL</label>
+        <span class="total-monto" id="saldo-pendiente">$0.00</span>
+    </div>
+
+    <div class="card">
+        <label>NUEVO REGISTRO</label>
+        <select id="tipo">
+            <option value="Viaje Mediodía">Viaje Mediodía</option>
+            <option value="Viaje Noche">Viaje Noche</option>
+            <option value="Factura">Factura</option>
+            <option value="Anulación">Anulación (-)</option>
+            <option value="Adelanto/Pago">Adelanto/Pago (-)</option>
+        </select>
+        <input type="number" id="monto" placeholder="Monto $" inputmode="decimal">
+        <input type="text" id="nota" placeholder="Nota o novedad">
+        <button class="btn-cargar" onclick="agregarRegistro()">CARGAR REGISTRO</button>
+    </div>
+
+    <div class="card">
+        <label>ENVIAR REPORTE</label>
+        <input type="text" id="tel-whatsapp" placeholder="Ej: 5492966123456" inputmode="tel">
+        <button class="btn-ws" onclick="enviarWhatsApp()">MANDAR POR WHATSAPP</button>
+    </div>
+
+    <table id="tabla-registros">
+        <thead>
+            <tr>
+                <th>Fecha</th>
+                <th>Detalle</th>
+                <th>Monto</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+
+    <button class="btn-reset" onclick="limpiarDatos()">BORRAR TODO EL HISTORIAL</button>
+</div>
+
+<script>
+    let registros = JSON.parse(localStorage.getItem('mis_viajes_data')) || [];
+    
+    // Carga el teléfono si ya lo habías guardado
+    window.onload = () => {
+        document.getElementById('tel-whatsapp').value = localStorage.getItem('mi_tel_ws') || "";
+        actualizarInterfaz();
+    };
+
+    function agregarRegistro() {
+        const tipo = document.getElementById('tipo').value;
+        const montoInput = document.getElementById('monto');
+        const nota = document.getElementById('nota').value;
+        const fecha = new Date().toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' });
+        const monto = parseFloat(montoInput.value);
+
+        if (isNaN(monto) || monto <= 0) return alert("Poné un monto válido.");
+
+        const valorFinal = (tipo === 'Anulación' || tipo === 'Adelanto/Pago') ? -monto : monto;
+        registros.push({ fecha, detalle: tipo, valor: valorFinal, nota });
+        
+        localStorage.setItem('mis_viajes_data', JSON.stringify(registros));
+        montoInput.value = "";
+        document.getElementById('nota').value = "";
+        actualizarInterfaz();
+    }
+
+    function actualizarInterfaz() {
+        const cuerpoTabla = document.querySelector('#tabla-registros tbody');
+        const saldoTxt = document.getElementById('saldo-pendiente');
+        cuerpoTabla.innerHTML = "";
+        let acumulado = 0;
+
+        [...registros].reverse().forEach((r) => {
+            acumulado += r.valor;
+            const claseMonto = r.valor < 0 ? 'monto-negativo' : 'monto-positivo';
+            cuerpoTabla.innerHTML += `
+                <tr>
+                    <td>${r.fecha}</td>
+                    <td><strong>${r.detalle}</strong><br><small>${r.nota || ''}</small></td>
+                    <td class="${claseMonto}">$${r.valor.toFixed(2)}</td>
+                </tr>`;
+        });
+        saldoTxt.innerText = `$${acumulado.toFixed(2)}`;
+    }
+
+    function enviarWhatsApp() {
+        const tel = document.getElementById('tel-whatsapp').value;
+        if (!tel) return alert("Necesito un número de teléfono");
+        
+        localStorage.setItem('mi_tel_ws', tel);
+
+        let mensaje = `*REPORTE DE CAJA*%0A%0A`;
+        let total = 0;
+        registros.forEach(r => {
+            total += r.valor;
+            mensaje += `• ${r.fecha} - ${r.detalle}: $${r.valor.toFixed(2)} ${r.nota ? '('+r.nota+')' : ''}%0A`;
+        });
+        mensaje += `%0A*TOTAL PENDIENTE: $${total.toFixed(2)}*`;
+
+        const url = `https://api.whatsapp.com/send?phone=${tel}&text=${mensaje}`;
+        window.open(url, '_blank');
+    }
+
+    function limpiarDatos() {
+        if(confirm("¿Seguro que querés borrar todo?")) {
+            localStorage.removeItem('mis_viajes_data');
+            registros = [];
+            actualizarInterfaz();
+        }
+    }
+</script>
+</body>
+</html>
